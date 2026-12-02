@@ -21,3 +21,22 @@
   <!-- Application features will be added here -->
 </body>
 </html>
+
+<!-- Main game container -->
+  <div class="game-container">
+    <!-- Application title -->
+    <h1>Resilience Runner</h1>
+
+    <!-- Heads-Up Display (HUD) for lives, level, and resilience -->
+    <div class="hud">
+      <span>Level: <strong id="levelDisplay">1</strong></span>
+      <span>Lives: <strong id="livesDisplay">3</strong></span>
+      <span>Resilience: <strong id="resilienceDisplay">0%</strong></span>
+    </div>
+
+    <!-- Game screen canvas where the dinosaur and obstacles are drawn -->
+    <canvas id="gameCanvas" width="800" height="350"></canvas>
+
+    <!-- Area for motivational resilience messages -->
+    <p id="messageDisplay">Press SPACEBAR to jump and overcome every obstacle!</p>
+  </div>
