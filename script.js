@@ -4,6 +4,7 @@ const ctx = canvas.getContext("2d");
 const levelDisplay = document.getElementById("levelDisplay");
 const livesDisplay = document.getElementById("livesDisplay");
 const resilienceDisplay = document.getElementById("resilienceDisplay");
+const bestLevelDisplay = document.getElementById("bestLevelDisplay");
 const messageDisplay = document.getElementById("messageDisplay");
 
 // OBJECT: Stores the dinosaur character's position, size, and jump physics
@@ -21,13 +22,17 @@ let dino = {
 const groundY = 280;  // Ground height so the dinosaur lands properly
 let gameSpeed = 5;    // Base speed that obstacles move toward the dinosaur
 
-// VARIABLES: Game state, levels, lives, resilience meter, and encouraging quotes
+// VARIABLES: Game state, levels, lives, and resilience meter
 let level = 1;
 let lives = 3;
 let resilience = 0;   // Tracks progress from 0% to 100%
 let isGameOver = false;
 let isPausedAfterHit = false;
 let isLevelComplete = false;
+
+// LOCAL STORAGE: Load the saved highest level (or default to 1 if none saved yet)
+let bestLevel = Number(localStorage.getItem("resilienceBestLevel")) || 1;
+bestLevelDisplay.textContent = bestLevel;
 
 const encouragingMessages = [
   "Setbacks happen! +10% Resilience for getting back up. Press SPACEBAR!",
@@ -98,7 +103,6 @@ function spawnObstacle() {
   let roll = Math.random();
 
   if (roll < 0.45) {
-    // Red triangle spike
     obstacles.push({
       type: "spike",
       x: canvas.width,
@@ -107,7 +111,6 @@ function spawnObstacle() {
       height: 35
     });
   } else if (roll < 0.75) {
-    // Dark ground gap
     obstacles.push({
       type: "gap",
       x: canvas.width,
@@ -116,7 +119,6 @@ function spawnObstacle() {
       height: 20
     });
   } else {
-    // Floating platform with a spike underneath so jumping on it is rewarding
     platforms.push({
       x: canvas.width,
       y: 235,
@@ -154,7 +156,6 @@ function addResilience(amount) {
 function updateObstacles() {
   spawnTimer++;
 
-  // Spawn obstacles faster on higher levels (minimum 55 frames between spawns)
   let spawnInterval = Math.max(55, 95 - (level - 1) * 10);
 
   if (spawnTimer >= spawnInterval) {
@@ -162,7 +163,6 @@ function updateObstacles() {
     spawnTimer = 0;
   }
 
-  // Move platforms left and remove ones that leave the screen
   for (let i = platforms.length - 1; i >= 0; i--) {
     platforms[i].x -= gameSpeed;
 
@@ -171,7 +171,6 @@ function updateObstacles() {
     }
   }
 
-  // Move obstacles left and check for collisions
   for (let i = obstacles.length - 1; i >= 0; i--) {
     let obs = obstacles[i];
     obs.x -= gameSpeed;
@@ -196,7 +195,6 @@ function updateObstacles() {
       }
     }
 
-    // Remove obstacle once it passes safely and boost resilience
     if (obs.x + obs.width < 0) {
       obstacles.splice(i, 1);
       addResilience(15);
@@ -209,7 +207,6 @@ function handleMistake() {
   lives--;
   livesDisplay.textContent = lives;
 
-  // Clear obstacles and platforms so the player gets a clean retry
   obstacles = [];
   platforms = [];
   spawnTimer = 0;
@@ -265,12 +262,19 @@ document.addEventListener("keydown", function(event) {
       return;
     }
 
-    // 2. Advance to the next unlocked level when current level reaches 100%
+    // 2. Advance to the next unlocked level and save Best Level in localStorage
     if (isLevelComplete) {
       level++;
       gameSpeed += 1.2;
       lives = 3;
       resilience = 0;
+
+      // Save new highest level if player beat their previous record
+      if (level > bestLevel) {
+        bestLevel = level;
+        localStorage.setItem("resilienceBestLevel", bestLevel);
+        bestLevelDisplay.textContent = bestLevel;
+      }
 
       levelDisplay.textContent = level;
       livesDisplay.textContent = lives;
