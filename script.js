@@ -1,7 +1,9 @@
 // VARIABLES: Connect JavaScript to the HTML canvas and HUD displays
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
+const levelDisplay = document.getElementById("levelDisplay");
 const livesDisplay = document.getElementById("livesDisplay");
+const resilienceDisplay = document.getElementById("resilienceDisplay");
 const messageDisplay = document.getElementById("messageDisplay");
 
 // OBJECT: Stores the dinosaur character's position, size, and jump physics
@@ -19,15 +21,18 @@ let dino = {
 const groundY = 280;  // Ground height so the dinosaur lands properly
 let gameSpeed = 5;    // Speed that obstacles move toward the dinosaur
 
-// VARIABLES: Game state, lives, and encouraging resilience quotes
+// VARIABLES: Game state, lives, resilience meter, and encouraging quotes
+let level = 1;
 let lives = 3;
+let resilience = 0;   // Tracks progress from 0% to 100%
 let isGameOver = false;
 let isPausedAfterHit = false;
+let isLevelComplete = false;
 
 const encouragingMessages = [
-  "Setbacks happen! Press SPACEBAR to get back up and try again.",
-  "You didn't fail—you learned the timing. Press SPACEBAR to bounce back!",
-  "Resilience means trying again even when it's tough. Press SPACEBAR!"
+  "Setbacks happen! +10% Resilience for getting back up. Press SPACEBAR!",
+  "You didn't fail—you learned the timing. +10% Resilience! Press SPACEBAR!",
+  "Resilience means trying again when it's tough. +10% Resilience! Press SPACEBAR!"
 ];
 
 // ARRAY: Stores active obstacles (spikes and gaps) on the screen
@@ -91,7 +96,23 @@ function spawnObstacle() {
   }
 }
 
-// FUNCTION: Moves obstacles left and checks for collisions with the dinosaur
+// FUNCTION: Updates the Resilience Meter and checks if the level is complete
+function addResilience(amount) {
+  resilience += amount;
+
+  // Cap resilience at 100% and complete the level
+  if (resilience >= 100) {
+    resilience = 100;
+    resilienceDisplay.textContent = resilience + "%";
+    isLevelComplete = true;
+    obstacles = [];
+    messageDisplay.textContent = "LEVEL COMPLETE! Your resilience carried you through! Press SPACEBAR to play again.";
+  } else {
+    resilienceDisplay.textContent = resilience + "%";
+  }
+}
+
+// FUNCTION: Moves obstacles left, checks collisions, and rewards dodging obstacles
 function updateObstacles() {
   spawnTimer++;
 
@@ -116,7 +137,6 @@ function updateObstacles() {
         return;
       }
     } else if (obs.type === "gap") {
-      // Dinosaur falls if its feet are on the ground over the gap
       if (
         dino.x + 10 > obs.x &&
         dino.x + dino.width - 10 < obs.x + obs.width &&
@@ -127,9 +147,10 @@ function updateObstacles() {
       }
     }
 
-    // Remove obstacle once it moves off the left side of the screen
+    // Remove obstacle once it passes the dinosaur safely and boost resilience
     if (obs.x + obs.width < 0) {
       obstacles.splice(i, 1);
+      addResilience(15);
     }
   }
 }
@@ -148,7 +169,8 @@ function handleMistake() {
 
   if (lives > 0) {
     isPausedAfterHit = true;
-    // Pick a random encouraging message
+    // Reward bouncing back with +10% resilience
+    addResilience(10);
     let randomIndex = Math.floor(Math.random() * encouragingMessages.length);
     messageDisplay.textContent = encouragingMessages[randomIndex];
   } else {
@@ -185,12 +207,15 @@ document.addEventListener("keydown", function(event) {
       return;
     }
 
-    // If all 3 lives were lost, reset lives to 3 and restart
-    if (isGameOver) {
+    // If all 3 lives were lost OR level was completed, reset for a fresh run
+    if (isGameOver || isLevelComplete) {
       lives = 3;
+      resilience = 0;
       livesDisplay.textContent = lives;
+      resilienceDisplay.textContent = "0%";
       isGameOver = false;
-      messageDisplay.textContent = "Fresh start! Press SPACEBAR to jump!";
+      isLevelComplete = false;
+      messageDisplay.textContent = "Fresh run! Press SPACEBAR to jump!";
       return;
     }
 
@@ -209,8 +234,8 @@ function gameLoop() {
   drawDino();
   drawObstacles();
 
-  // Only move the dinosaur and obstacles when not paused or game over
-  if (!isPausedAfterHit && !isGameOver) {
+  // Only move the dinosaur and obstacles during active gameplay
+  if (!isPausedAfterHit && !isGameOver && !isLevelComplete) {
     updateDino();
     updateObstacles();
   }
