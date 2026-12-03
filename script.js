@@ -35,9 +35,10 @@ const encouragingMessages = [
   "Resilience means trying again when it's tough. +10% Resilience! Press SPACEBAR!"
 ];
 
-// ARRAY: Stores active obstacles (spikes and gaps) on the screen
+// ARRAYS: Store active obstacles (spikes/gaps) and moving platforms
 let obstacles = [];
-let spawnTimer = 0;   // Counts frames until the next obstacle appears
+let platforms = [];
+let spawnTimer = 0;   // Counts frames until the next obstacle or platform appears
 
 // FUNCTION: Draws a bright green dinosaur character on the canvas
 function drawDino() {
@@ -60,10 +61,29 @@ function drawDino() {
   ctx.fillRect(dino.x + 35, dino.y + 4, 5, 5);
 }
 
-// FUNCTION: Updates the dinosaur's jump physics every frame
+// FUNCTION: Updates the dinosaur's jump physics and checks platform landings
 function updateDino() {
+  let previousBottom = dino.y + dino.height;
+
   dino.velocityY += dino.gravity;
   dino.y += dino.velocityY;
+
+  // Check if dinosaur lands on top of any moving platform while falling
+  for (let plat of platforms) {
+    let dinoBottom = dino.y + dino.height;
+    let withinX = dino.x + dino.width - 8 > plat.x && dino.x + 8 < plat.x + plat.width;
+
+    if (
+      dino.velocityY >= 0 &&
+      withinX &&
+      previousBottom <= plat.y + 8 &&
+      dinoBottom >= plat.y
+    ) {
+      dino.y = plat.y - dino.height;
+      dino.velocityY = 0;
+      dino.isJumping = false;
+    }
+  }
 
   // Keep the dinosaur from falling through the ground
   if (dino.y >= groundY) {
@@ -73,11 +93,12 @@ function updateDino() {
   }
 }
 
-// FUNCTION: Creates either a red spike or a dark ground gap
+// FUNCTION: Creates a red spike, a dark ground gap, or a floating platform
 function spawnObstacle() {
-  let type = Math.random() < 0.6 ? "spike" : "gap";
+  let roll = Math.random();
 
-  if (type === "spike") {
+  if (roll < 0.45) {
+    // Red triangle spike
     obstacles.push({
       type: "spike",
       x: canvas.width,
@@ -85,13 +106,29 @@ function spawnObstacle() {
       width: 30,
       height: 35
     });
-  } else {
+  } else if (roll < 0.75) {
+    // Dark ground gap
     obstacles.push({
       type: "gap",
       x: canvas.width,
       y: 330,
       width: 75,
       height: 20
+    });
+  } else {
+    // Floating platform with a spike underneath so jumping on it is rewarding
+    platforms.push({
+      x: canvas.width,
+      y: 235,
+      width: 110,
+      height: 16
+    });
+    obstacles.push({
+      type: "spike",
+      x: canvas.width + 40,
+      y: 295,
+      width: 30,
+      height: 35
     });
   }
 }
@@ -105,6 +142,7 @@ function addResilience(amount) {
     resilienceDisplay.textContent = resilience + "%";
     isLevelComplete = true;
     obstacles = [];
+    platforms = [];
     messageDisplay.textContent =
       "LEVEL " + level + " COMPLETE! Press SPACEBAR to unlock Level " + (level + 1) + "!";
   } else {
@@ -112,7 +150,7 @@ function addResilience(amount) {
   }
 }
 
-// FUNCTION: Moves obstacles left, checks collisions, and rewards dodging obstacles
+// FUNCTION: Moves platforms and obstacles left, checks collisions, and rewards progress
 function updateObstacles() {
   spawnTimer++;
 
@@ -124,11 +162,20 @@ function updateObstacles() {
     spawnTimer = 0;
   }
 
+  // Move platforms left and remove ones that leave the screen
+  for (let i = platforms.length - 1; i >= 0; i--) {
+    platforms[i].x -= gameSpeed;
+
+    if (platforms[i].x + platforms[i].width < 0) {
+      platforms.splice(i, 1);
+    }
+  }
+
+  // Move obstacles left and check for collisions
   for (let i = obstacles.length - 1; i >= 0; i--) {
     let obs = obstacles[i];
     obs.x -= gameSpeed;
 
-    // COLLISION CHECK: Check if dinosaur hits a spike or falls into a gap
     if (obs.type === "spike") {
       if (
         dino.x < obs.x + obs.width - 5 &&
@@ -149,7 +196,7 @@ function updateObstacles() {
       }
     }
 
-    // Remove obstacle once it passes the dinosaur safely and boost resilience
+    // Remove obstacle once it passes safely and boost resilience
     if (obs.x + obs.width < 0) {
       obstacles.splice(i, 1);
       addResilience(15);
@@ -162,8 +209,9 @@ function handleMistake() {
   lives--;
   livesDisplay.textContent = lives;
 
-  // Clear obstacles so the player gets a clean retry
+  // Clear obstacles and platforms so the player gets a clean retry
   obstacles = [];
+  platforms = [];
   spawnTimer = 0;
   dino.y = groundY;
   dino.velocityY = 0;
@@ -178,6 +226,14 @@ function handleMistake() {
     isGameOver = true;
     messageDisplay.textContent =
       "Out of lives on Level " + level + "—don't give up! Press SPACEBAR to retry Level " + level + ".";
+  }
+}
+
+// FUNCTION: Draws floating orange platforms
+function drawPlatforms() {
+  ctx.fillStyle = "#ff9f1c";
+  for (let plat of platforms) {
+    ctx.fillRect(plat.x, plat.y, plat.width, plat.height);
   }
 }
 
@@ -212,7 +268,7 @@ document.addEventListener("keydown", function(event) {
     // 2. Advance to the next unlocked level when current level reaches 100%
     if (isLevelComplete) {
       level++;
-      gameSpeed += 1.2; // Increase obstacle speed for the new level
+      gameSpeed += 1.2;
       lives = 3;
       resilience = 0;
 
@@ -249,6 +305,7 @@ function gameLoop() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   drawDino();
+  drawPlatforms();
   drawObstacles();
 
   if (!isPausedAfterHit && !isGameOver && !isLevelComplete) {
